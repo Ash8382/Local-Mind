@@ -85,8 +85,10 @@ export const agentClient = {
       method: "POST",
       body: JSON.stringify({ workspace_id: workspaceId, path }),
     }),
-  revokeFolder: (folderId: string) =>
-    request<void>(`/api/folders/${folderId}`, { method: "DELETE" }),
+  revokeFolder: (folderId: string, purge = false) =>
+    request<void>(`/api/folders/${folderId}?purge=${purge}`, {
+      method: "DELETE",
+    }),
 
   startIndexing: (workspaceId: string) =>
     request<IndexingStatus>(

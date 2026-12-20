@@ -29,10 +29,19 @@ export function FolderSelector() {
   });
 
   const revoke = useMutation({
-    mutationFn: (id: string) => agentClient.revokeFolder(id),
+    mutationFn: ({ id, purge }: { id: string; purge: boolean }) =>
+      agentClient.revokeFolder(id, purge),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["folders"] }),
   });
+
+  const onRevoke = (id: string, path: string) => {
+    const purge = window.confirm(
+      `${path}\n\n연결을 해제하면서 색인 데이터도 함께 삭제할까요?\n` +
+        "(취소를 누르면 폴더 연결만 해제되고 인덱스는 보존됩니다)"
+    );
+    revoke.mutate({ id, purge });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -89,7 +98,7 @@ export function FolderSelector() {
               <div className="font-mono text-xs text-zinc-500">{f.path}</div>
             </div>
             <button
-              onClick={() => revoke.mutate(f.id)}
+              onClick={() => onRevoke(f.id, f.path)}
               className="text-xs text-red-500 hover:underline"
             >
               연결 해제

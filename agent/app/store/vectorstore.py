@@ -134,6 +134,27 @@ async def replace_chunks(
             )
 
 
+async def delete_chunks(document_id: UUID) -> None:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "DELETE FROM document_chunks WHERE document_id = $1", document_id
+        )
+
+
+async def purge_folder(folder_id: UUID) -> None:
+    """Hard-delete a folder's documents (chunks cascade) and the folder row."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                "DELETE FROM documents WHERE folder_id = $1", folder_id
+            )
+            await conn.execute(
+                "DELETE FROM indexed_folders WHERE id = $1", folder_id
+            )
+
+
 async def mark_missing_documents(folder_id: UUID, seen_paths: set[str]) -> int:
     """Mark DB documents under folder_id that were not seen on disk as removed."""
     pool = await get_pool()
