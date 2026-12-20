@@ -21,7 +21,7 @@ def hash_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _is_excluded(path: Path, exclude: set[str]) -> bool:
+def is_excluded(path: Path, exclude: set[str]) -> bool:
     parts = set(path.parts)
     if parts & exclude:
         return True
@@ -40,7 +40,7 @@ def scan_folder(root: Path) -> tuple[list[FileEntry], list[str]]:
     for path in root.rglob("*"):
         if not path.is_file() or path.is_symlink():
             continue
-        if _is_excluded(path, exclude):
+        if is_excluded(path, exclude):
             continue
         if path.suffix.lower() not in exts:
             skipped.append(str(path))

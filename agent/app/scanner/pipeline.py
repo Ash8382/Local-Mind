@@ -5,10 +5,10 @@ from uuid import UUID
 
 from app.chunking.chunker import chunk_pages
 from app.config import get_settings
-from app.core.models import IndexingStatus
+from app.core.models import FileEntry, IndexingStatus
 from app.embeddings.embedder import get_embedder
-from app.parsers import ParseError, get_parser
-from app.scanner.scanner import diff_against_index, scan_folder
+from app.parsers import ParseError, get_parser, supported_extensions
+from app.scanner.scanner import diff_against_index, hash_file, scan_folder
 from app.store import vectorstore
 from app.store.db import get_pool
 
@@ -78,28 +78,82 @@ class IndexingManager:
                 await vectorstore.set_document_status(doc_id, "failed", str(e))
                 self.status.failed_files += 1
 
+    async def index_file(self, folder_id: UUID, path: Path) -> None:
+        """Index or re-index one file. Called by the folder watcher on
+        create/modify events; skips unchanged and unsupported files."""
+        if path.suffix.lower() not in supported_extensions() or not path.is_file():
+            return
+        try:
+            stat = path.stat()
+            entry = FileEntry(
+                path=str(path),
+                file_name=path.name,
+                extension=path.suffix.lower(),
+                size_bytes=stat.st_size,
+                content_hash=await asyncio.to_thread(hash_file, path),
+                modified_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
+            )
+        except OSError:
+            return
+
+        doc = await vectorstore.get_document_by_path(folder_id, entry.path)
+        if (
+            doc
+            and doc["content_hash"] == entry.content_hash
+            and doc["status"] == "indexed"
+        ):
+            return
+
+        doc_id = await vectorstore.upsert_document(folder_id, entry, "pending")
+        try:
+            await self._process_file(doc_id, path)
+            await vectorstore.set_document_status(doc_id, "indexed")
+        except (ParseError, OSError) as e:
+            await vectorstore.set_document_status(doc_id, "failed", str(e))
+
+    async def remove_file(self, folder_id: UUID, path: Path) -> None:
+        """Drop a file's chunks and mark it removed after a delete event."""
+        doc = await vectorstore.get_document_by_path(folder_id, str(path))
+        if doc:
+            await vectorstore.delete_chunks(doc["id"])
+            await vectorstore.set_document_status(doc["id"], "removed")
+
     async def _index_file(self, document_id: UUID, path: Path) -> None:
+        await self._process_file(document_id, path, self.status)
+
+    async def _process_file(
+        self,
+        document_id: UUID,
+        path: Path,
+        status: IndexingStatus | None = None,
+    ) -> None:
+        """parse → chunk → embed → store for one file. Progress stages are
+        only reported when a bulk-run status object is passed in."""
         settings = get_settings()
 
-        self.status.current_stage = "parse"
+        def stage(name: str) -> None:
+            if status is not None:
+                status.current_stage = name
+
+        stage("parse")
         parser = get_parser(path.suffix)
         if parser is None:
             raise ParseError(f"unsupported extension: {path.suffix}")
         pages = await asyncio.to_thread(parser.parse, path)
 
-        self.status.current_stage = "chunk"
+        stage("chunk")
         chunks = chunk_pages(pages, settings.chunk_size, settings.chunk_overlap)
         if not chunks:
             raise ParseError("no content after chunking")
 
-        self.status.current_stage = "embed"
+        stage("embed")
         embedder = get_embedder()
         embeddings: list[list[float]] = []
         for i in range(0, len(chunks), _EMBED_BATCH):
             batch = [c.content for c in chunks[i : i + _EMBED_BATCH]]
             embeddings.extend(await embedder.embed_passages(batch))
 
-        self.status.current_stage = "store"
+        stage("store")
         await vectorstore.replace_chunks(document_id, chunks, embeddings)
 
     @staticmethod

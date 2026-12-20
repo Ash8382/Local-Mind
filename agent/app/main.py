@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -5,12 +7,22 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import documents, folders, health, indexing, query
 from app.config import get_settings
+from app.scanner.watcher import folder_watcher
 from app.store.db import close_pool
+
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    folder_watcher.start(asyncio.get_running_loop())
+    try:
+        await folder_watcher.sync_folders()
+    except Exception:
+        # DB may not be up yet; watches sync on first folder registration.
+        log.warning("folder watch sync skipped", exc_info=True)
     yield
+    await folder_watcher.stop()
     await close_pool()
 
 
