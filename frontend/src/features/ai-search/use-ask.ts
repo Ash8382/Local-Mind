@@ -1,0 +1,74 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { streamQuery, type SourceChunk } from "@/features/local-agent/agent-client";
+import { DEFAULT_WORKSPACE_ID } from "@/lib/workspace";
+
+export interface AskState {
+  phase: "idle" | "searching" | "answering" | "done" | "error";
+  currentNode: string | null;
+  answer: string;
+  sources: SourceChunk[];
+  error: string | null;
+}
+
+const NODE_LABEL: Record<string, string> = {
+  analyze_query: "질문 분석 중",
+  embed_and_search: "문서 검색 중",
+  rerank: "결과 재정렬 중",
+  rewrite_query: "검색 질의 재작성 중",
+  build_context: "근거 수집 중",
+  generate_answer: "답변 생성 중",
+  validate_citations: "출처 검증 중",
+};
+
+export function useAsk() {
+  const [state, setState] = useState<AskState>({
+    phase: "idle",
+    currentNode: null,
+    answer: "",
+    sources: [],
+    error: null,
+  });
+
+  const ask = useCallback(async (question: string) => {
+    setState({
+      phase: "searching",
+      currentNode: null,
+      answer: "",
+      sources: [],
+      error: null,
+    });
+    try {
+      for await (const ev of streamQuery(DEFAULT_WORKSPACE_ID, question)) {
+        setState((prev) => {
+          switch (ev.event) {
+            case "status":
+              return {
+                ...prev,
+                currentNode: ev.node,
+                phase:
+                  ev.node === "generate_answer" ? "answering" : "searching",
+              };
+            case "token":
+              return { ...prev, phase: "answering", answer: prev.answer + ev.text };
+            case "sources":
+              return { ...prev, sources: ev.sources };
+            case "done":
+              return { ...prev, phase: "done", currentNode: null };
+            case "error":
+              return { ...prev, phase: "error", error: ev.message };
+          }
+        });
+      }
+    } catch (e) {
+      setState((prev) => ({
+        ...prev,
+        phase: "error",
+        error: e instanceof Error ? e.message : "unknown error",
+      }));
+    }
+  }, []);
+
+  return { state, ask, nodeLabel: (n: string) => NODE_LABEL[n] ?? n };
+}
