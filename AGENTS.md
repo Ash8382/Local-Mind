@@ -10,8 +10,11 @@
 ## 명령어
 
 - Agent: `cd agent && pip install -e ".[dev]" && python -m app.main`
-- Agent 테스트: `cd agent && pytest`
+- Agent 테스트: `cd agent && .venv/bin/python -m pytest tests/`
+- Backend 테스트: `cd backend && ./mvnw test`
 - Backend 빌드: `cd backend && ./mvnw -DskipTests package`
+- Frontend 테스트: `cd frontend && pnpm test`
+- 기능 추가 시 해당 스택의 테스트를 함께 작성하고 실행한다
 - Frontend: `cd frontend && pnpm dev` / `pnpm build` / `pnpm lint`
 - 인프라: `docker compose up -d postgres redis`
 
