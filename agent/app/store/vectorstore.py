@@ -50,6 +50,22 @@ async def revoke_folder(folder_id: UUID) -> None:
         )
 
 
+async def get_document(document_id: UUID) -> dict | None:
+    """Document row joined with its folder status for permission checks."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT d.*, f.status AS folder_status
+            FROM documents d
+            JOIN indexed_folders f ON f.id = d.folder_id
+            WHERE d.id = $1
+            """,
+            document_id,
+        )
+        return dict(row) if row else None
+
+
 async def get_document_by_path(folder_id: UUID, path: str) -> dict | None:
     pool = await get_pool()
     async with pool.acquire() as conn:

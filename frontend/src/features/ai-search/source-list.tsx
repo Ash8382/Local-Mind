@@ -1,6 +1,9 @@
 "use client";
 
-import type { SourceChunk } from "@/features/local-agent/agent-client";
+import {
+  agentClient,
+  type SourceChunk,
+} from "@/features/local-agent/agent-client";
 
 export function SourceList({ sources }: { sources: SourceChunk[] }) {
   if (sources.length === 0) return null;
@@ -21,9 +24,21 @@ export function SourceList({ sources }: { sources: SourceChunk[] }) {
               {(s.score * 100).toFixed(0)}%
             </span>
           </div>
-          <div className="mt-0.5 font-mono text-xs text-zinc-500">
-            {s.path}
-            {s.page_number != null && ` · p.${s.page_number}`}
+          <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-xs text-zinc-500">
+            <span className="truncate">
+              {s.path}
+              {s.page_number != null && ` · p.${s.page_number}`}
+            </span>
+            <button
+              onClick={() =>
+                agentClient
+                  .openDocument(s.document_id)
+                  .catch(() => alert("파일을 열 수 없습니다."))
+              }
+              className="shrink-0 hover:underline"
+            >
+              열기
+            </button>
           </div>
           <p className="mt-2 line-clamp-3 text-xs text-zinc-600 dark:text-zinc-400">
             {s.content}
