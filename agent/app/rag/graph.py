@@ -31,6 +31,7 @@ def _text(resp) -> str:
 class RagState(TypedDict, total=False):
     workspace_id: UUID
     question: str
+    history: list[dict]
     query: str
     rewritten_query: str | None
     rewrite_count: int
@@ -41,9 +42,20 @@ class RagState(TypedDict, total=False):
     sources: list[SourceChunk]
 
 
+def _format_history(history: list[dict] | None, limit: int = 6) -> str:
+    if not history:
+        return "(none)"
+    return "\n".join(
+        f"{m['role']}: {m['content'][:300]}" for m in history[-limit:]
+    )
+
+
 async def analyze_query(state: RagState) -> RagState:
     llm = get_llm()
-    prompt = ANALYZE_PROMPT.format(question=state["question"])
+    prompt = ANALYZE_PROMPT.format(
+        question=state["question"],
+        history=_format_history(state.get("history")),
+    )
     resp = await llm.ainvoke([HumanMessage(content=prompt)])
     return {"query": _text(resp).strip() or state["question"]}
 
@@ -58,15 +70,24 @@ async def embed_and_search(state: RagState) -> RagState:
     return {"candidates": candidates}
 
 
-def rerank(state: RagState) -> RagState:
-    """Score-based rerank: keep top_k above the similarity threshold.
+async def rerank(state: RagState) -> RagState:
+    """Cross-encoder rerank of vector-search candidates.
 
-    Placeholder for a cross-encoder reranker; the extension point is here.
+    Falls back to the cosine-score threshold when the reranker is disabled.
     """
     settings = get_settings()
-    ranked = [
-        c for c in state["candidates"] if c.score >= settings.rag_rerank_min_score
-    ][: settings.rag_top_k]
+    if settings.rag_use_reranker and settings.reranker_model:
+        from app.embeddings.reranker import get_reranker
+
+        ranked = await get_reranker().rerank(
+            state["query"], state["candidates"], settings.rag_top_k
+        )
+    else:
+        ranked = [
+            c
+            for c in state["candidates"]
+            if c.score >= settings.rag_rerank_min_score
+        ][: settings.rag_top_k]
     return {"reranked": ranked}
 
 

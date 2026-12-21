@@ -27,7 +27,10 @@ class Settings(BaseSettings):
     # RAG tuning
     rag_top_k: int = 8
     rag_fetch_k: int = 30           # candidates before rerank
-    rag_rerank_min_score: float = 0.25
+    rag_rerank_min_score: float = 0.25  # fallback threshold when reranker is off
+    rag_use_reranker: bool = True
+    # multilingual cross-encoder; empty string disables reranking
+    reranker_model: str = "BAAI/bge-reranker-v2-m3"
     rag_max_rewrites: int = 1       # query rewrite attempts when results are weak
     chunk_size: int = 900
     chunk_overlap: int = 150
