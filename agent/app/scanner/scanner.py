@@ -25,6 +25,8 @@ def is_excluded(path: Path, exclude: set[str]) -> bool:
     parts = set(path.parts)
     if parts & exclude:
         return True
+    if path.name.startswith("."):
+        return True
     return any(p.name.startswith(".") for p in path.parents if p.name)
 
 
