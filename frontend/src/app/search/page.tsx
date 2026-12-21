@@ -1,32 +1,176 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAsk } from "@/features/ai-search/use-ask";
 import { SourceList } from "@/features/ai-search/source-list";
+import { useAuthStore, useWorkspaceId } from "@/features/auth/auth-store";
+import {
+  backendClient,
+  type ConversationMessage,
+  type SourceView,
+} from "@/features/backend/backend-client";
 
 export default function SearchPage() {
   const { state, ask, nodeLabel } = useAsk();
+  const workspaceId = useWorkspaceId();
+  const token = useAuthStore((s) => s.token);
+  const clearAuth = useAuthStore((s) => s.clear);
+  const queryClient = useQueryClient();
+
   const [question, setQuestion] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [history, setHistory] = useState<ConversationMessage[]>([]);
+  const lastQuestion = useRef("");
+
+  const conversations = useQuery({
+    queryKey: ["conversations", workspaceId],
+    queryFn: () => backendClient.listConversations(workspaceId),
+    enabled: !!token,
+  });
+
+  // Persist a completed turn when streaming finishes and append it to the
+  // visible history so follow-up questions get conversation context.
+  const saved = useRef(false);
+  useEffect(() => {
+    if (state.phase !== "done" || saved.current) return;
+    saved.current = true;
+
+    const turnSources: SourceView[] = state.sources.map((s) => ({
+      chunkId: s.chunk_id,
+      score: s.score,
+      fileName: s.file_name,
+      path: s.path,
+      pageNumber: s.page_number,
+    }));
+    setHistory((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: lastQuestion.current,
+        sources: [],
+      },
+      {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: state.answer,
+        sources: turnSources,
+      },
+    ]);
+
+    if (!token) return;
+    (async () => {
+      try {
+        let convId = conversationId;
+        if (!convId) {
+          const conv = await backendClient.createConversation(
+            workspaceId,
+            lastQuestion.current.slice(0, 50)
+          );
+          convId = conv.id;
+          setConversationId(convId);
+        }
+        await backendClient.saveTurn(
+          convId,
+          lastQuestion.current,
+          state.answer,
+          state.sources.map((s) => ({
+            chunkId: s.chunk_id,
+            score: s.score,
+          }))
+        );
+        queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      } catch {
+        // history persistence is best-effort; the answer is already shown
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.phase]);
 
   const submit = () => {
     const q = question.trim();
-    if (q) ask(q);
+    if (!q) return;
+    lastQuestion.current = q;
+    saved.current = false;
+    setQuestion("");
+    // Pass prior turns so the RAG can resolve follow-up references.
+    ask(
+      q,
+      history.map((m) => ({ role: m.role, content: m.content }))
+    );
+  };
+
+  const openConversation = async (id: string) => {
+    setConversationId(id);
+    setHistory(await backendClient.getMessages(id));
+  };
+
+  const newConversation = () => {
+    setConversationId(null);
+    setHistory([]);
   };
 
   return (
-    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-8 px-6 py-10 lg:grid-cols-[1fr_320px]">
+    <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-8 px-6 py-10 lg:grid-cols-[200px_1fr_300px]">
+      <aside className="flex flex-col gap-3">
+        <button
+          onClick={newConversation}
+          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700"
+        >
+          + 새 대화
+        </button>
+        {token ? (
+          <ul className="flex flex-col gap-1 text-sm">
+            {(conversations.data ?? []).map((c) => (
+              <li key={c.id}>
+                <button
+                  onClick={() => openConversation(c.id)}
+                  className={`w-full truncate rounded-md px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                    c.id === conversationId ? "bg-zinc-100 dark:bg-zinc-800" : ""
+                  }`}
+                >
+                  {c.title ?? "제목 없음"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-zinc-400">
+            <Link href="/login" className="underline">
+              로그인
+            </Link>
+            하면 대화 이력이 저장됩니다.
+          </p>
+        )}
+      </aside>
+
       <section className="flex flex-col gap-6">
         <div className="flex items-center justify-between">
           <Link href="/" className="text-sm font-semibold">
             LocalMind
           </Link>
-          <Link
-            href="/onboarding"
-            className="text-xs text-zinc-500 hover:underline"
-          >
-            폴더 관리
-          </Link>
+          <nav className="flex gap-4 text-xs text-zinc-500">
+            <Link href="/dashboard" className="hover:underline">
+              대시보드
+            </Link>
+            <Link href="/documents" className="hover:underline">
+              문서
+            </Link>
+            <Link href="/onboarding" className="hover:underline">
+              폴더 관리
+            </Link>
+            {token ? (
+              <button onClick={clearAuth} className="hover:underline">
+                로그아웃
+              </button>
+            ) : (
+              <Link href="/login" className="hover:underline">
+                로그인
+              </Link>
+            )}
+          </nav>
         </div>
 
         <div className="flex gap-2">
@@ -51,6 +195,33 @@ export default function SearchPage() {
             {nodeLabel(state.currentNode)}…
           </p>
         )}
+
+        {history.map((m) => (
+          <article
+            key={m.id}
+            className={`whitespace-pre-wrap rounded-lg p-4 text-sm leading-7 ${
+              m.role === "user"
+                ? "ml-8 bg-zinc-100 dark:bg-zinc-800"
+                : "border border-zinc-200 dark:border-zinc-800"
+            }`}
+          >
+            {m.content}
+            {m.sources.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {m.sources.map((s) => (
+                  <span
+                    key={s.chunkId}
+                    title={s.path}
+                    className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                  >
+                    {s.fileName}
+                    {s.pageNumber != null && ` p.${s.pageNumber}`}
+                  </span>
+                ))}
+              </div>
+            )}
+          </article>
+        ))}
 
         {state.answer && (
           <article className="whitespace-pre-wrap rounded-lg border border-zinc-200 p-5 leading-7 dark:border-zinc-800">

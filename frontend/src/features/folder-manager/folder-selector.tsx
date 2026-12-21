@@ -3,23 +3,24 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentClient } from "@/features/local-agent/agent-client";
-import { DEFAULT_WORKSPACE_ID } from "@/lib/workspace";
+import { useWorkspaceId } from "@/features/auth/auth-store";
 
 const SUGGESTED = ["~/Documents", "~/Desktop", "~/Downloads", "~/Projects"];
 
 export function FolderSelector() {
   const queryClient = useQueryClient();
+  const workspaceId = useWorkspaceId();
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const folders = useQuery({
     queryKey: ["folders"],
-    queryFn: () => agentClient.listFolders(DEFAULT_WORKSPACE_ID),
+    queryFn: () => agentClient.listFolders(workspaceId),
   });
 
   const register = useMutation({
     mutationFn: (path: string) =>
-      agentClient.registerFolder(DEFAULT_WORKSPACE_ID, path),
+      agentClient.registerFolder(workspaceId, path),
     onSuccess: () => {
       setInput("");
       setError(null);

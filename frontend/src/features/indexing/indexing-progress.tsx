@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { agentClient } from "@/features/local-agent/agent-client";
-import { DEFAULT_WORKSPACE_ID } from "@/lib/workspace";
+import { useWorkspaceId } from "@/features/auth/auth-store";
 
 const STAGE_LABEL: Record<string, string> = {
   scan: "파일 탐색",
@@ -18,8 +18,9 @@ export function IndexingProgress({
 }: {
   onComplete: () => void;
 }) {
+  const workspaceId = useWorkspaceId();
   const start = useMutation({
-    mutationFn: () => agentClient.startIndexing(DEFAULT_WORKSPACE_ID),
+    mutationFn: () => agentClient.startIndexing(workspaceId),
   });
 
   const status = useQuery({
