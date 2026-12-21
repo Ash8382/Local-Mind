@@ -1,8 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { streamQuery, type SourceChunk } from "@/features/local-agent/agent-client";
-import { DEFAULT_WORKSPACE_ID } from "@/lib/workspace";
+import {
+  streamQuery,
+  type HistoryMessage,
+  type SourceChunk,
+} from "@/features/local-agent/agent-client";
+import { useWorkspaceId } from "@/features/auth/auth-store";
 
 export interface AskState {
   phase: "idle" | "searching" | "answering" | "done" | "error";
@@ -23,6 +27,7 @@ const NODE_LABEL: Record<string, string> = {
 };
 
 export function useAsk() {
+  const workspaceId = useWorkspaceId();
   const [state, setState] = useState<AskState>({
     phase: "idle",
     currentNode: null,
@@ -31,44 +36,51 @@ export function useAsk() {
     error: null,
   });
 
-  const ask = useCallback(async (question: string) => {
-    setState({
-      phase: "searching",
-      currentNode: null,
-      answer: "",
-      sources: [],
-      error: null,
-    });
-    try {
-      for await (const ev of streamQuery(DEFAULT_WORKSPACE_ID, question)) {
-        setState((prev) => {
-          switch (ev.event) {
-            case "status":
-              return {
-                ...prev,
-                currentNode: ev.node,
-                phase:
-                  ev.node === "generate_answer" ? "answering" : "searching",
-              };
-            case "token":
-              return { ...prev, phase: "answering", answer: prev.answer + ev.text };
-            case "sources":
-              return { ...prev, sources: ev.sources };
-            case "done":
-              return { ...prev, phase: "done", currentNode: null };
-            case "error":
-              return { ...prev, phase: "error", error: ev.message };
-          }
-        });
+  const ask = useCallback(
+    async (question: string, history: HistoryMessage[] = []) => {
+      setState({
+        phase: "searching",
+        currentNode: null,
+        answer: "",
+        sources: [],
+        error: null,
+      });
+      try {
+        for await (const ev of streamQuery(workspaceId, question, history)) {
+          setState((prev) => {
+            switch (ev.event) {
+              case "status":
+                return {
+                  ...prev,
+                  currentNode: ev.node,
+                  phase:
+                    ev.node === "generate_answer" ? "answering" : "searching",
+                };
+              case "token":
+                return {
+                  ...prev,
+                  phase: "answering",
+                  answer: prev.answer + ev.text,
+                };
+              case "sources":
+                return { ...prev, sources: ev.sources };
+              case "done":
+                return { ...prev, phase: "done", currentNode: null };
+              case "error":
+                return { ...prev, phase: "error", error: ev.message };
+            }
+          });
+        }
+      } catch (e) {
+        setState((prev) => ({
+          ...prev,
+          phase: "error",
+          error: e instanceof Error ? e.message : "unknown error",
+        }));
       }
-    } catch (e) {
-      setState((prev) => ({
-        ...prev,
-        phase: "error",
-        error: e instanceof Error ? e.message : "unknown error",
-      }));
-    }
-  }, []);
+    },
+    [workspaceId]
+  );
 
   return { state, ask, nodeLabel: (n: string) => NODE_LABEL[n] ?? n };
 }

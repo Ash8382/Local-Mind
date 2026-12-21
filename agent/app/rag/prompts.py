@@ -1,6 +1,11 @@
 ANALYZE_PROMPT = """You are a query analyzer for a personal document search engine.
-Rewrite the user's question into a concise search query that captures the
-core information need. Keep the original language. Return ONLY the query.
+Rewrite the user's question into a self-contained search query that captures
+the core information need. When the question refers to earlier turns (e.g.
+"그 문서", "그 방법"), resolve them using the conversation history.
+Keep the original language. Return ONLY the query.
+
+Conversation history:
+{history}
 
 Question: {question}"""
 

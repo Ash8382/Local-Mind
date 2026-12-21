@@ -103,6 +103,8 @@ export const agentClient = {
         status ? `&status=${status}` : ""
       }`
     ),
+  openDocument: (documentId: string) =>
+    request<void>(`/api/documents/${documentId}/open`, { method: "POST" }),
 };
 
 export type StreamEvent =
@@ -112,15 +114,25 @@ export type StreamEvent =
   | { event: "done" }
   | { event: "error"; message: string };
 
+export interface HistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
 /** POST-based SSE stream (EventSource only supports GET). */
 export async function* streamQuery(
   workspaceId: string,
-  question: string
+  question: string,
+  history: HistoryMessage[] = []
 ): AsyncGenerator<StreamEvent> {
   const res = await fetch(`${AGENT_URL}/api/query/stream`, {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify({ workspace_id: workspaceId, question }),
+    body: JSON.stringify({
+      workspace_id: workspaceId,
+      question,
+      history,
+    }),
   });
   if (!res.ok || !res.body) {
     yield { event: "error", message: `agent error ${res.status}` };

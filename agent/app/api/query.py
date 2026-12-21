@@ -17,6 +17,7 @@ async def query(req: QueryRequest) -> QueryResponse:
         {
             "workspace_id": req.workspace_id,
             "question": req.question,
+            "history": [m.model_dump() for m in req.history],
             "rewrite_count": 0,
         }
     )
@@ -41,6 +42,7 @@ async def query_stream(req: QueryRequest) -> EventSourceResponse:
     initial = {
         "workspace_id": req.workspace_id,
         "question": req.question,
+        "history": [m.model_dump() for m in req.history],
         "rewrite_count": 0,
     }
 

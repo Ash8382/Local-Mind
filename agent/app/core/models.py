@@ -64,10 +64,16 @@ class SourceChunk(BaseModel):
     score: float
 
 
+class HistoryMessage(BaseModel):
+    role: str  # user | assistant
+    content: str
+
+
 class QueryRequest(BaseModel):
     workspace_id: UUID
     question: str
     conversation_id: UUID | None = None
+    history: list[HistoryMessage] = []
 
 
 class QueryResponse(BaseModel):
