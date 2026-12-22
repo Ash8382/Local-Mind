@@ -1,5 +1,6 @@
 package com.localmind.backend.agent;
 
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -60,5 +61,30 @@ public class AgentClient {
                 .body(Map.of("workspace_id", workspaceId, "question", question))
                 .retrieve()
                 .body(Object.class);
+    }
+
+    /**
+     * Streams the agent's SSE response into {@code out} unchanged — the
+     * controller forwards it as text/event-stream to the browser.
+     */
+    public void queryStream(
+            String workspaceId,
+            String question,
+            List<Map<String, String>> history,
+            java.io.OutputStream out)
+            throws java.io.IOException {
+        http.post()
+                .uri("/api/query/stream")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "workspace_id", workspaceId,
+                        "question", question,
+                        "history", history == null ? List.of() : history))
+                .exchange((req, res) -> {
+                    res.getBody().transferTo(out);
+                    out.flush();
+                    return null;
+                });
     }
 }
