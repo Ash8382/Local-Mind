@@ -32,6 +32,11 @@ export default function DashboardPage() {
     refetchInterval: (q) =>
       q.state.data?.state === "running" ? 1000 : false,
   });
+  const runs = useQuery({
+    queryKey: ["indexing-runs"],
+    queryFn: () => agentClient.indexingRuns(5),
+    enabled: conn === "connected",
+  });
   const folders = useQuery({
     queryKey: ["folders"],
     queryFn: () => agentClient.listFolders(workspaceId),
@@ -148,6 +153,34 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {(runs.data ?? []).length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-zinc-500">
+            최근 색인 실행
+          </h2>
+          <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-xs dark:divide-zinc-800 dark:border-zinc-800">
+            {(runs.data ?? []).map((r) => (
+              <li
+                key={r.id}
+                className="flex items-center justify-between gap-3 p-3"
+              >
+                <div className="flex items-center gap-2">
+                  <RunBadge status={r.status} />
+                  <span className="text-zinc-500">
+                    {new Date(r.started_at).toLocaleString("ko-KR")}
+                  </span>
+                </div>
+                <span className="text-zinc-400">
+                  {r.detail && Object.keys(r.detail).length > 0
+                    ? JSON.stringify(r.detail)
+                    : r.agent}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <p className="text-xs text-zinc-400">
         색인 데이터 {(totalBytes / (1 << 20)).toFixed(1)} MB · 최근 색인{" "}
         {idx?.finished_at
@@ -155,6 +188,20 @@ export default function DashboardPage() {
           : "-"}
       </p>
     </main>
+  );
+}
+
+function RunBadge({ status }: { status: string }) {
+  const color =
+    status === "completed"
+      ? "bg-green-500/15 text-green-600 dark:text-green-400"
+      : status === "failed"
+        ? "bg-red-500/15 text-red-600 dark:text-red-400"
+        : "bg-zinc-500/15 text-zinc-500";
+  return (
+    <span className={`rounded-full px-2 py-0.5 font-medium ${color}`}>
+      {status}
+    </span>
   );
 }
 

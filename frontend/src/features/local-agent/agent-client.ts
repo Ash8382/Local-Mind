@@ -1,3 +1,5 @@
+import { consumeSse, type StreamEvent } from "./sse";
+
 const AGENT_URL =
   process.env.NEXT_PUBLIC_AGENT_URL ?? "http://localhost:8000";
 const AGENT_TOKEN = process.env.NEXT_PUBLIC_AGENT_TOKEN ?? "dev-secret";
@@ -38,6 +40,15 @@ export interface IndexingStatus {
   current_file: string | null;
   current_stage: "scan" | "parse" | "chunk" | "embed" | "store" | null;
   started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AgentRun {
+  id: string;
+  agent: string;
+  status: "running" | "completed" | "failed";
+  detail: Record<string, unknown>;
+  started_at: string;
   finished_at: string | null;
 }
 
@@ -96,6 +107,8 @@ export const agentClient = {
       { method: "POST" }
     ),
   indexingStatus: () => request<IndexingStatus>("/api/indexing/status"),
+  indexingRuns: (limit = 10) =>
+    request<AgentRun[]>(`/api/indexing/runs?limit=${limit}`),
 
   listDocuments: (workspaceId: string, status?: string) =>
     request<IndexedDocument[]>(
@@ -107,12 +120,7 @@ export const agentClient = {
     request<void>(`/api/documents/${documentId}/open`, { method: "POST" }),
 };
 
-export type StreamEvent =
-  | { event: "status"; node: string }
-  | { event: "token"; text: string }
-  | { event: "sources"; sources: SourceChunk[] }
-  | { event: "done" }
-  | { event: "error"; message: string };
+export type { StreamEvent } from "./sse";
 
 export interface HistoryMessage {
   role: "user" | "assistant";
@@ -134,44 +142,5 @@ export async function* streamQuery(
       history,
     }),
   });
-  if (!res.ok || !res.body) {
-    yield { event: "error", message: `agent error ${res.status}` };
-    return;
-  }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    const parts = buffer.split("\n\n");
-    buffer = parts.pop() ?? "";
-    for (const part of parts) {
-      const eventLine = part.match(/^event: (.+)$/m)?.[1];
-      const dataLine = part.match(/^data: (.*)$/m)?.[1];
-      if (!eventLine || dataLine === undefined) continue;
-      const data = JSON.parse(dataLine);
-      switch (eventLine) {
-        case "status":
-          yield { event: "status", node: data.node };
-          break;
-        case "token":
-          yield { event: "token", text: data.text };
-          break;
-        case "sources":
-          yield { event: "sources", sources: data };
-          break;
-        case "done":
-          yield { event: "done" };
-          return;
-        case "error":
-          yield { event: "error", message: data.message };
-          return;
-      }
-    }
-  }
+  yield* consumeSse(res);
 }

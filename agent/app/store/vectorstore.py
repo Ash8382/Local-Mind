@@ -50,6 +50,21 @@ async def revoke_folder(folder_id: UUID) -> None:
         )
 
 
+async def list_agent_runs(limit: int = 20) -> list[dict]:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT id, agent, status, detail, started_at, finished_at
+            FROM agent_runs
+            ORDER BY started_at DESC
+            LIMIT $1
+            """,
+            limit,
+        )
+        return [dict(r) for r in rows]
+
+
 async def get_document(document_id: UUID) -> dict | None:
     """Document row joined with its folder status for permission checks."""
     pool = await get_pool()
