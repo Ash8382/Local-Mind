@@ -80,6 +80,42 @@ class ConversationControllerTest {
     }
 
     @Test
+    void renameUpdatesTitle() {
+        UUID convId = UUID.randomUUID();
+        Conversation conv = new Conversation(UUID.randomUUID(), "old");
+        when(conversations.findById(convId)).thenReturn(Optional.of(conv));
+        when(conversations.save(any(Conversation.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        var res = controller.rename(
+                convId, new ConversationController.RenameRequest("new title"));
+
+        assertThat(res.getTitle()).isEqualTo("new title");
+    }
+
+    @Test
+    void deleteRemovesExistingConversation() {
+        UUID convId = UUID.randomUUID();
+        Conversation conv = new Conversation(UUID.randomUUID(), "t");
+        when(conversations.findById(convId)).thenReturn(Optional.of(conv));
+
+        controller.delete(convId);
+
+        org.mockito.Mockito.verify(conversations).delete(conv);
+    }
+
+    @Test
+    void deleteOnMissingConversationThrows404() {
+        UUID convId = UUID.randomUUID();
+        when(conversations.findById(convId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> controller.delete(convId))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(e -> ((ResponseStatusException) e).getStatusCode().value())
+                .isEqualTo(404);
+    }
+
+    @Test
     void messagesJoinsSourceDetails() {
         UUID convId = UUID.randomUUID();
         when(conversations.findById(convId))
