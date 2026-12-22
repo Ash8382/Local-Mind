@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAsk } from "@/features/ai-search/use-ask";
 import { SourceList } from "@/features/ai-search/source-list";
+import { AnswerMarkdown } from "@/features/ai-search/answer-markdown";
 import { useAuthStore, useWorkspaceId } from "@/features/auth/auth-store";
 import {
   backendClient,
@@ -22,6 +23,7 @@ export default function SearchPage() {
   const [question, setQuestion] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [history, setHistory] = useState<ConversationMessage[]>([]);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const lastQuestion = useRef("");
 
   const conversations = useQuery({
@@ -110,6 +112,22 @@ export default function SearchPage() {
   const newConversation = () => {
     setConversationId(null);
     setHistory([]);
+    setRenamingId(null);
+  };
+
+  const submitRename = async (id: string, title: string) => {
+    setRenamingId(null);
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    await backendClient.renameConversation(id, trimmed);
+    queryClient.invalidateQueries({ queryKey: ["conversations"] });
+  };
+
+  const removeConversation = async (id: string) => {
+    if (!confirm("이 대화를 삭제할까요?")) return;
+    await backendClient.deleteConversation(id);
+    if (conversationId === id) newConversation();
+    queryClient.invalidateQueries({ queryKey: ["conversations"] });
   };
 
   return (
@@ -124,15 +142,46 @@ export default function SearchPage() {
         {token ? (
           <ul className="flex flex-col gap-1 text-sm">
             {(conversations.data ?? []).map((c) => (
-              <li key={c.id}>
-                <button
-                  onClick={() => openConversation(c.id)}
-                  className={`w-full truncate rounded-md px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
-                    c.id === conversationId ? "bg-zinc-100 dark:bg-zinc-800" : ""
-                  }`}
-                >
-                  {c.title ?? "제목 없음"}
-                </button>
+              <li key={c.id} className="group flex items-center gap-1">
+                {renamingId === c.id ? (
+                  <input
+                    autoFocus
+                    defaultValue={c.title ?? ""}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") submitRename(c.id, e.currentTarget.value);
+                      if (e.key === "Escape") setRenamingId(null);
+                    }}
+                    onBlur={(e) => submitRename(c.id, e.target.value)}
+                    className="w-full rounded-md border border-zinc-300 bg-transparent px-2 py-1.5 text-sm outline-none dark:border-zinc-700"
+                  />
+                ) : (
+                  <>
+                    <button
+                      onClick={() => openConversation(c.id)}
+                      className={`min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                        c.id === conversationId
+                          ? "bg-zinc-100 dark:bg-zinc-800"
+                          : ""
+                      }`}
+                    >
+                      {c.title ?? "제목 없음"}
+                    </button>
+                    <button
+                      onClick={() => setRenamingId(c.id)}
+                      title="이름 변경"
+                      className="hidden shrink-0 px-1 text-xs text-zinc-400 group-hover:block hover:text-zinc-600"
+                    >
+                      ✎
+                    </button>
+                    <button
+                      onClick={() => removeConversation(c.id)}
+                      title="삭제"
+                      className="hidden shrink-0 px-1 text-xs text-zinc-400 group-hover:block hover:text-red-500"
+                    >
+                      ✕
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -199,13 +248,17 @@ export default function SearchPage() {
         {history.map((m) => (
           <article
             key={m.id}
-            className={`whitespace-pre-wrap rounded-lg p-4 text-sm leading-7 ${
+            className={`rounded-lg p-4 text-sm leading-7 ${
               m.role === "user"
-                ? "ml-8 bg-zinc-100 dark:bg-zinc-800"
+                ? "ml-8 whitespace-pre-wrap bg-zinc-100 dark:bg-zinc-800"
                 : "border border-zinc-200 dark:border-zinc-800"
             }`}
           >
-            {m.content}
+            {m.role === "assistant" ? (
+              <AnswerMarkdown content={m.content} />
+            ) : (
+              m.content
+            )}
             {m.sources.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {m.sources.map((s) => (
@@ -224,8 +277,8 @@ export default function SearchPage() {
         ))}
 
         {state.answer && (
-          <article className="whitespace-pre-wrap rounded-lg border border-zinc-200 p-5 leading-7 dark:border-zinc-800">
-            {state.answer}
+          <article className="rounded-lg border border-zinc-200 p-5 leading-7 dark:border-zinc-800">
+            <AnswerMarkdown content={state.answer} />
             {state.phase === "answering" && (
               <span className="ml-1 inline-block h-4 w-2 animate-pulse bg-foreground align-middle" />
             )}

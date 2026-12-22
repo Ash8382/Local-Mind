@@ -14,7 +14,8 @@ export function SourceList({ sources }: { sources: SourceChunk[] }) {
       {sources.map((s, i) => (
         <div
           key={s.chunk_id}
-          className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800"
+          id={`source-${i + 1}`}
+          className="rounded-lg border border-zinc-200 p-3 text-sm transition-shadow dark:border-zinc-800"
         >
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-medium">
