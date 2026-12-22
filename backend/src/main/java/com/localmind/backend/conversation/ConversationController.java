@@ -7,12 +7,15 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,6 +37,8 @@ public class ConversationController {
     }
 
     public record CreateRequest(@NotNull UUID workspaceId, String title) {}
+
+    public record RenameRequest(@NotBlank String title) {}
 
     public record SourceRef(@NotNull UUID chunkId, Double score) {}
 
@@ -96,6 +101,21 @@ public class ConversationController {
                         answer.getId(), ref.chunkId(), rank++, ref.score()));
             }
         }
+    }
+
+    @PatchMapping("/{id}")
+    public Conversation rename(
+            @PathVariable UUID id, @Valid @RequestBody RenameRequest req) {
+        Conversation conv = requireConversation(id);
+        conv.setTitle(req.title());
+        return conversations.save(conv);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        // messages and message_sources cascade from the schema FKs
+        conversations.delete(requireConversation(id));
     }
 
     private Conversation requireConversation(UUID id) {

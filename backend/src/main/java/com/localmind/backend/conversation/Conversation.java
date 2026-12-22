@@ -34,5 +34,6 @@ public class Conversation {
     public UUID getId() { return id; }
     public UUID getWorkspaceId() { return workspaceId; }
     public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 }
