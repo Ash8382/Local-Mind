@@ -17,15 +17,19 @@ from app.rag.prompts import (
 from app.store import vectorstore
 
 
-def _text(resp) -> str:
-    """ChatModel responses may be str or a list of content blocks."""
-    content = resp.content
+def _content_text(content) -> str:
+    """ChatModel content may be str or a list of content blocks."""
     if isinstance(content, str):
         return content
     return "".join(
         part.get("text", "") if isinstance(part, dict) else getattr(part, "text", "")
         for part in content
     )
+
+
+def _text(resp) -> str:
+    """ChatModel responses may be str or a list of content blocks."""
+    return _content_text(resp.content)
 
 
 class RagState(TypedDict, total=False):

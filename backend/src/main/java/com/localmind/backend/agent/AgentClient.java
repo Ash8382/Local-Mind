@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -20,7 +21,12 @@ public class AgentClient {
     public AgentClient(
             @Value("${localmind.agent.url}") String agentUrl,
             @Value("${localmind.agent.token}") String token) {
-        this.http = RestClient.builder().baseUrl(agentUrl).build();
+        // The agent is HTTP/1.1-only (h11); the default JDK client negotiates
+        // HTTP/2 upgrade, which drops the request body.
+        this.http = RestClient.builder()
+                .baseUrl(agentUrl)
+                .requestFactory(new SimpleClientHttpRequestFactory())
+                .build();
         this.token = token;
     }
 

@@ -5,6 +5,7 @@ import pytest
 
 from app.core.models import HistoryMessage, QueryRequest, SourceChunk
 from app.rag.graph import (
+    _content_text,
     _format_history,
     _text,
     build_context,
@@ -47,6 +48,12 @@ def test_text_handles_string_and_blocks():
         content=[{"type": "text", "text": "a"}, {"text": "b"}]
     )
     assert _text(resp) == "ab"
+
+
+def test_content_text_stream_chunk_shapes():
+    # Gemini stream chunks carry block lists; plain strings pass through.
+    assert _content_text("tok") == "tok"
+    assert _content_text([{"type": "text", "text": "to"}, {"text": "ken"}]) == "token"
 
 
 def test_build_context_numbers_sources():

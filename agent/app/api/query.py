@@ -5,7 +5,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from app.core.models import QueryRequest, QueryResponse
 from app.core.security import RequireAuth
-from app.rag.graph import get_rag_graph
+from app.rag.graph import _content_text, get_rag_graph
 
 router = APIRouter(tags=["query"], dependencies=[RequireAuth])
 
@@ -60,11 +60,16 @@ async def query_stream(req: QueryRequest) -> EventSourceResponse:
                         "data": json.dumps({"node": event["name"]}),
                     }
                 elif kind == "on_chat_model_stream":
+                    # Only answer-generation tokens belong in the stream;
+                    # analyze/rewrite/validate calls would leak into the answer.
+                    if event["metadata"].get("langgraph_node") != "generate_answer":
+                        continue
                     chunk = event["data"]["chunk"]
-                    if chunk.content:
+                    text = _content_text(chunk.content)
+                    if text:
                         yield {
                             "event": "token",
-                            "data": json.dumps({"text": chunk.content}),
+                            "data": json.dumps({"text": text}),
                         }
                 elif kind == "on_chain_end":
                     final_state = event["data"].get("output") or final_state
