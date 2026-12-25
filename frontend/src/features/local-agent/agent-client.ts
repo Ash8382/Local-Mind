@@ -73,6 +73,13 @@ export interface AgentRun {
   finished_at: string | null;
 }
 
+export interface DocumentChunk {
+  id: string;
+  chunk_index: number;
+  page_number: number | null;
+  content: string;
+}
+
 export interface IndexedDocument {
   id: string;
   file_name: string;
@@ -138,6 +145,8 @@ export const agentClient = {
         status ? `&status=${status}` : ""
       }`
     ),
+  listDocumentChunks: (documentId: string) =>
+    request<DocumentChunk[]>(`/api/documents/${documentId}/chunks`),
   openDocument: (documentId: string) =>
     request<void>(`/api/documents/${documentId}/open`, { method: "POST" }),
   deleteDocument: (documentId: string) =>

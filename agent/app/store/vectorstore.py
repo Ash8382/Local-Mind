@@ -65,6 +65,21 @@ async def list_agent_runs(limit: int = 20) -> list[dict]:
         return [dict(r) for r in rows]
 
 
+async def list_document_chunks(document_id: UUID) -> list[dict]:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT id, chunk_index, page_number, content
+            FROM document_chunks
+            WHERE document_id = $1
+            ORDER BY chunk_index
+            """,
+            document_id,
+        )
+        return [dict(r) for r in rows]
+
+
 async def delete_document(document_id: UUID) -> bool:
     """Delete a document row; its chunks cascade from the schema FK."""
     pool = await get_pool()

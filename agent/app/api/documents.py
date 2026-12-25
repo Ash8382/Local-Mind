@@ -18,6 +18,14 @@ async def list_documents(
     return await vectorstore.list_documents(workspace_id, status, limit)
 
 
+@router.get("/{document_id}/chunks")
+async def list_chunks(document_id: UUID) -> list[dict]:
+    doc = await vectorstore.get_document(document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="document not found")
+    return await vectorstore.list_document_chunks(document_id)
+
+
 @router.delete("/{document_id}", status_code=204)
 async def delete_document(document_id: UUID) -> None:
     """Remove a document and its chunks from the index."""
