@@ -1,8 +1,6 @@
 "use client";
 
 import { useAuthStore } from "@/features/auth/auth-store";
-import { consumeSse, type StreamEvent } from "@/features/local-agent/sse";
-import type { HistoryMessage } from "@/features/local-agent/agent-client";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
@@ -93,20 +91,3 @@ export const backendClient = {
       method: "DELETE",
     }),
 };
-
-/**
- * Streams a RAG query through the backend proxy — the agent's shared secret
- * stays server-side and the call is protected by the user's JWT instead.
- */
-export async function* streamQueryViaBackend(
-  workspaceId: string,
-  question: string,
-  history: HistoryMessage[] = []
-): AsyncGenerator<StreamEvent> {
-  const res = await fetch(`${API_URL}/api/agent/query/stream`, {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ workspaceId, question, history }),
-  });
-  yield* consumeSse(res);
-}

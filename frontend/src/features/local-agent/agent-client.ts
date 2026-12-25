@@ -1,13 +1,34 @@
 import { consumeSse, type StreamEvent } from "./sse";
+import { useAuthStore } from "@/features/auth/auth-store";
 
 const AGENT_URL =
   process.env.NEXT_PUBLIC_AGENT_URL ?? "http://localhost:8000";
 const AGENT_TOKEN = process.env.NEXT_PUBLIC_AGENT_TOKEN ?? "dev-secret";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
-function headers(): HeadersInit {
+/**
+ * Logged-in users route through the backend proxy (JWT) so the agent's
+ * shared secret never reaches the browser bundle's call path; local mode
+ * talks to the agent directly with the dev token.
+ */
+function endpoint(path: string): { url: string; headers: HeadersInit } {
+  const token = useAuthStore.getState().token;
+  if (token) {
+    return {
+      url: `${API_URL}/api/agent/proxy${path}`,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  }
   return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${AGENT_TOKEN}`,
+    url: `${AGENT_URL}${path}`,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${AGENT_TOKEN}`,
+    },
   };
 }
 
@@ -75,9 +96,10 @@ export interface SourceChunk {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${AGENT_URL}${path}`, {
+  const ep = endpoint(path);
+  const res = await fetch(ep.url, {
     ...init,
-    headers: { ...headers(), ...init?.headers },
+    headers: { ...ep.headers, ...init?.headers },
   });
   if (!res.ok) {
     throw new Error(`agent error ${res.status}: ${await res.text()}`);
@@ -118,6 +140,8 @@ export const agentClient = {
     ),
   openDocument: (documentId: string) =>
     request<void>(`/api/documents/${documentId}/open`, { method: "POST" }),
+  deleteDocument: (documentId: string) =>
+    request<void>(`/api/documents/${documentId}`, { method: "DELETE" }),
 };
 
 export type { StreamEvent } from "./sse";
@@ -133,9 +157,10 @@ export async function* streamQuery(
   question: string,
   history: HistoryMessage[] = []
 ): AsyncGenerator<StreamEvent> {
-  const res = await fetch(`${AGENT_URL}/api/query/stream`, {
+  const ep = endpoint("/api/query/stream");
+  const res = await fetch(ep.url, {
     method: "POST",
-    headers: headers(),
+    headers: ep.headers,
     body: JSON.stringify({
       workspace_id: workspaceId,
       question,

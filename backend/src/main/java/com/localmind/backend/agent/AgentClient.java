@@ -3,6 +3,8 @@ package com.localmind.backend.agent;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -92,5 +94,39 @@ public class AgentClient {
                     out.flush();
                     return null;
                 });
+    }
+
+    /**
+     * Transparent passthrough: forwards any method/path/body to the agent
+     * and copies status, content type and body back to the response. Works
+     * for JSON endpoints and SSE streams uniformly.
+     */
+    public void forward(
+            HttpMethod method,
+            String path,
+            String requestContentType,
+            byte[] body,
+            jakarta.servlet.http.HttpServletResponse res)
+            throws java.io.IOException {
+        var spec = http.method(method)
+                .uri(path)
+                .header("Authorization", "Bearer " + token);
+        if (body != null && body.length > 0) {
+            spec = spec.body(body);
+            if (requestContentType != null) {
+                spec = spec.header(HttpHeaders.CONTENT_TYPE, requestContentType);
+            }
+        }
+        spec.exchange((req, agentRes) -> {
+            res.setStatus(agentRes.getStatusCode().value());
+            String contentType = agentRes.getHeaders()
+                    .getFirst(HttpHeaders.CONTENT_TYPE);
+            if (contentType != null) {
+                res.setContentType(contentType);
+            }
+            agentRes.getBody().transferTo(res.getOutputStream());
+            res.flushBuffer();
+            return null;
+        });
     }
 }

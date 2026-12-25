@@ -1,20 +1,14 @@
 package com.localmind.backend.agent;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Map;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 
 class AgentControllerTest {
 
@@ -22,29 +16,43 @@ class AgentControllerTest {
     private final AgentController controller = new AgentController(agent);
 
     @Test
-    void queryStreamReturnsEventStreamAndDelegatesToClient() throws Exception {
-        byte[] sse = "event: token\ndata: {\"text\":\"hi\"}\n\n"
-                .getBytes(StandardCharsets.UTF_8);
-        doAnswer(inv -> {
-                    ((java.io.OutputStream) inv.getArgument(3)).write(sse);
-                    return null;
-                })
-                .when(agent)
-                .queryStream(anyString(), anyString(), anyList(), any());
+    void proxyStripsPrefixAndForwardsMethodPathBody() throws Exception {
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        HttpServletResponse res = mock(HttpServletResponse.class);
+        byte[] body = "{\"q\":1}".getBytes();
+        org.mockito.Mockito.when(req.getRequestURI())
+                .thenReturn("/api/agent/proxy/api/folders");
+        org.mockito.Mockito.when(req.getQueryString())
+                .thenReturn("purge=true");
 
-        var res = controller.queryStream(new AgentController.StreamRequest(
-                "ws-1", "q?", List.of(Map.of("role", "user", "content", "prev"))));
+        org.mockito.Mockito.when(req.getContentType())
+                .thenReturn("application/json");
 
-        assertThat(res.getHeaders().getContentType())
-                .isEqualTo(MediaType.TEXT_EVENT_STREAM);
+        controller.proxy(HttpMethod.DELETE, req, body, res);
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        res.getBody().writeTo(out);
-        assertThat(out.toString(StandardCharsets.UTF_8))
-                .isEqualTo(new String(sse, StandardCharsets.UTF_8));
-        verify(agent).queryStream(
-                eq("ws-1"), eq("q?"),
-                eq(List.of(Map.of("role", "user", "content", "prev"))),
-                any());
+        verify(agent).forward(
+                eq(HttpMethod.DELETE),
+                eq("/api/folders?purge=true"),
+                eq("application/json"),
+                eq(body),
+                eq(res));
+    }
+
+    @Test
+    void proxyOmitsQueryStringWhenAbsent() throws Exception {
+        HttpServletRequest req = mock(HttpServletRequest.class);
+        HttpServletResponse res = mock(HttpServletResponse.class);
+        org.mockito.Mockito.when(req.getRequestURI())
+                .thenReturn("/api/agent/proxy/api/indexing/status");
+        org.mockito.Mockito.when(req.getQueryString()).thenReturn(null);
+
+        controller.proxy(HttpMethod.GET, req, null, res);
+
+        verify(agent).forward(
+                eq(HttpMethod.GET),
+                eq("/api/indexing/status"),
+                any(),
+                any(),
+                eq(res));
     }
 }

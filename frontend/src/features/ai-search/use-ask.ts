@@ -6,8 +6,7 @@ import {
   type HistoryMessage,
   type SourceChunk,
 } from "@/features/local-agent/agent-client";
-import { streamQueryViaBackend } from "@/features/backend/backend-client";
-import { useAuthStore, useWorkspaceId } from "@/features/auth/auth-store";
+import { useWorkspaceId } from "@/features/auth/auth-store";
 
 export interface AskState {
   phase: "idle" | "searching" | "answering" | "done" | "error";
@@ -29,7 +28,6 @@ const NODE_LABEL: Record<string, string> = {
 
 export function useAsk() {
   const workspaceId = useWorkspaceId();
-  const token = useAuthStore((s) => s.token);
   const [state, setState] = useState<AskState>({
     phase: "idle",
     currentNode: null,
@@ -48,12 +46,8 @@ export function useAsk() {
         error: null,
       });
       try {
-        // Logged-in users go through the backend proxy (JWT-protected);
-        // local mode talks to the agent directly with the dev token.
-        const stream = token
-          ? streamQueryViaBackend(workspaceId, question, history)
-          : streamQuery(workspaceId, question, history);
-        for await (const ev of stream) {
+        // streamQuery routes through the backend proxy when logged in.
+        for await (const ev of streamQuery(workspaceId, question, history)) {
           setState((prev) => {
             switch (ev.event) {
               case "status":
@@ -86,7 +80,7 @@ export function useAsk() {
         }));
       }
     },
-    [workspaceId, token]
+    [workspaceId]
   );
 
   return { state, ask, nodeLabel: (n: string) => NODE_LABEL[n] ?? n };

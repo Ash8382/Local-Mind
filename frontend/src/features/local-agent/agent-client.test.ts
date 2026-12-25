@@ -1,5 +1,6 @@
-import { describe, expect, it, vi, afterEach } from "vitest";
+import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 import { streamQuery } from "./agent-client";
+import { useAuthStore } from "@/features/auth/auth-store";
 
 function sseResponse(chunks: string[]): Response {
   const encoder = new TextEncoder();
@@ -19,6 +20,7 @@ async function collect(gen: AsyncGenerator<object>) {
 }
 
 describe("streamQuery", () => {
+  beforeEach(() => useAuthStore.getState().clear());
   afterEach(() => vi.unstubAllGlobals());
 
   it("parses status/token/sources/done events", async () => {
@@ -96,6 +98,44 @@ describe("streamQuery", () => {
 
     const events = await collect(streamQuery("ws-1", "q?"));
     expect(events).toEqual([{ event: "error", message: "agent error 401" }]);
+  });
+
+  it("routes through the backend proxy with JWT when logged in", async () => {
+    useAuthStore.getState().setAuth("jwt-123", "u-1", "w-1");
+    let url = "";
+    let init: RequestInit | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: unknown, i?: RequestInit) => {
+        url = u as string;
+        init = i;
+        return sseResponse(["event: done\ndata: {}\n\n"]);
+      })
+    );
+
+    await collect(streamQuery("w-1", "q?"));
+
+    expect(url).toBe(
+      "http://localhost:8080/api/agent/proxy/api/query/stream"
+    );
+    expect(
+      (init?.headers as Record<string, string>).Authorization
+    ).toBe("Bearer jwt-123");
+  });
+
+  it("hits the agent directly with the dev token when logged out", async () => {
+    let url = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: unknown) => {
+        url = u as string;
+        return sseResponse(["event: done\ndata: {}\n\n"]);
+      })
+    );
+
+    await collect(streamQuery("w-1", "q?"));
+
+    expect(url).toBe("http://localhost:8000/api/query/stream");
   });
 
   it("stops on error event from the stream", async () => {
