@@ -42,6 +42,11 @@ export default function DashboardPage() {
     queryFn: () => agentClient.listFolders(workspaceId),
     enabled: conn === "connected",
   });
+  const detail = useQuery({
+    queryKey: ["health-detail"],
+    queryFn: () => agentClient.healthDetail(),
+    enabled: conn === "connected",
+  });
   const conversations = useQuery({
     queryKey: ["conversations", workspaceId],
     queryFn: () => backendClient.listConversations(workspaceId),
@@ -153,6 +158,24 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {detail.data && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-zinc-500">에이전트 상태</h2>
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 p-4 text-xs sm:grid-cols-4 dark:border-zinc-800">
+            <InfoRow label="DB" value={detail.data.db ? "연결됨" : "오류"} />
+            <InfoRow label="LLM" value={detail.data.llm_provider} />
+            <InfoRow
+              label="임베딩 모델"
+              value={detail.data.embedding_model.split("/").pop() ?? ""}
+            />
+            <InfoRow
+              label="지원 확장자"
+              value={detail.data.supported_extensions.join(" ")}
+            />
+          </div>
+        </section>
+      )}
+
       {(runs.data ?? []).length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold text-zinc-500">
@@ -188,6 +211,15 @@ export default function DashboardPage() {
           : "-"}
       </p>
     </main>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-zinc-400">{label}</div>
+      <div className="mt-0.5 break-words font-medium">{value}</div>
+    </div>
   );
 }
 
