@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { agentClient } from "@/features/local-agent/agent-client";
 import { useWorkspaceId } from "@/features/auth/auth-store";
@@ -20,12 +20,18 @@ function formatSize(bytes: number): string {
 
 export default function DocumentsPage() {
   const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
   const docs = useQuery({
     queryKey: ["documents", workspaceId],
     queryFn: () => agentClient.listDocuments(workspaceId),
   });
   const open = (id: string) =>
     agentClient.openDocument(id).catch(() => alert("파일을 열 수 없습니다."));
+  const remove = async (d: { id: string; file_name: string }) => {
+    if (!confirm(`"${d.file_name}"을(를) 인덱스에서 삭제할까요?`)) return;
+    await agentClient.deleteDocument(d.id);
+    queryClient.invalidateQueries({ queryKey: ["documents"] });
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-10">
@@ -91,6 +97,12 @@ export default function DocumentsPage() {
                 열기
               </button>
             )}
+            <button
+              onClick={() => remove(d)}
+              className="text-xs text-red-400 hover:underline"
+            >
+              삭제
+            </button>
           </li>
         ))}
       </ul>

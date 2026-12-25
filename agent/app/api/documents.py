@@ -18,6 +18,13 @@ async def list_documents(
     return await vectorstore.list_documents(workspace_id, status, limit)
 
 
+@router.delete("/{document_id}", status_code=204)
+async def delete_document(document_id: UUID) -> None:
+    """Remove a document and its chunks from the index."""
+    if not await vectorstore.delete_document(document_id):
+        raise HTTPException(status_code=404, detail="document not found")
+
+
 @router.post("/{document_id}/open", status_code=204)
 async def open_document(document_id: UUID) -> None:
     """Open the original file with the OS default app.
