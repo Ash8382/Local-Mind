@@ -35,7 +35,7 @@ docker compose up -d postgres redis
 cd agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp ../.env.example .env   # DATABASE_URL, OPENAI_API_KEY 등 설정
+cp ../.env.example .env   # GEMINI_API_KEY 등 설정
 python -m app.main        # 127.0.0.1:8000
 ```
 
@@ -51,14 +51,30 @@ cd backend && ./mvnw spring-boot:run   # :8080
 cd frontend && pnpm install && pnpm dev  # :3000
 ```
 
+## 페이지
+
+- `/` — 랜딩, 에이전트 연결 상태 표시
+- `/onboarding` — 폴더 등록·해제, 색인 시작/진행률
+- `/search` — 대화 목록 + 스트리밍 답변 + 출처 카드(마크다운, [n] 인용↔카드 연결)
+- `/documents` — 색인 문서 목록, 원본 열기/삭제
+- `/dashboard` — 상태별 문서 수, 색인 실행 이력(agent_runs), 에이전트 상태, 최근 질문
+- `/login` — 회원가입/로그인, "로그인 없이 계속" 로컬 모드
+
 ## 사용 흐름
 
 1. 웹 접속 → "내 컴퓨터 검색 시작"
 2. 로컬 에이전트 연결 확인 (없으면 실행 안내 표시)
 3. 검색할 폴더 등록 (읽기 전용, `~/Documents` 등)
 4. 파일 탐색 → 텍스트 추출 → 청킹 → 임베딩 → pgvector 저장
-5. 자연어 질문 → LangGraph RAG(질의 분석 → 벡터 검색 → 리랭크 → 생성 → 출처 검증)
-6. 답변 + 출처(파일, 경로, 페이지) 표시
+5. 자연어 질문 → LangGraph RAG(질의 분석 → 벡터 검색 → cross-encoder 리랭크 → 생성 → 출처 검증)
+6. 답변 + 출처(파일, 경로, 페이지) 표시, 후속 질문은 대화 이력으로 참조 해석
+7. 로그인 시 대화가 저장되고, 모든 에이전트 호출이 백엔드 프록시(`/api/agent/proxy/**`, JWT)를 경유
+
+## API 요약
+
+- 에이전트: `POST /query`, `POST /query/stream` — `history`로 대화 맥락 전달
+  `GET /folders|documents|indexing/status|indexing/runs`, `DELETE /documents/{id}`, `POST /documents/{id}/open`
+- 백엔드: `/api/auth/*`, `/api/conversations/*`(생성/메시지/턴 저장/이름변경/삭제), `/api/agent/proxy/**`(에이전트 패스스루)
 
 ## 보안/프라이버시 원칙
 
