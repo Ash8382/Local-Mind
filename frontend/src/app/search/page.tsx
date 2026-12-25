@@ -7,6 +7,7 @@ import { useAsk } from "@/features/ai-search/use-ask";
 import { SourceList } from "@/features/ai-search/source-list";
 import { AnswerMarkdown } from "@/features/ai-search/answer-markdown";
 import { agentClient } from "@/features/local-agent/agent-client";
+import { useAgentConnection } from "@/features/local-agent/use-agent-connection";
 import { useAuthStore, useWorkspaceId } from "@/features/auth/auth-store";
 import {
   backendClient,
@@ -16,6 +17,7 @@ import {
 
 export default function SearchPage() {
   const { state, ask, nodeLabel } = useAsk();
+  const { status: conn } = useAgentConnection();
   const workspaceId = useWorkspaceId();
   const token = useAuthStore((s) => s.token);
   const clearAuth = useAuthStore((s) => s.clear);
@@ -292,10 +294,32 @@ export default function SearchPage() {
           </article>
         )}
 
-        {state.error && (
-          <p className="rounded-lg bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
-            {state.error}
+        {conn === "disconnected" && (
+          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-600 dark:text-amber-400">
+            로컬 에이전트에 연결되지 않았습니다. 에이전트를 실행한 뒤 다시
+            시도하세요.
           </p>
+        )}
+
+        {state.error && (
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
+            <span>{state.error}</span>
+            <button
+              onClick={() => {
+                saved.current = false;
+                ask(
+                  lastQuestion.current,
+                  history.map((m) => ({
+                    role: m.role,
+                    content: m.content,
+                  }))
+                );
+              }}
+              className="shrink-0 rounded-full border border-red-500/40 px-3 py-1 text-xs hover:bg-red-500/10"
+            >
+              다시 시도
+            </button>
+          </div>
         )}
       </section>
 
