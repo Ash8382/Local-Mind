@@ -11,7 +11,7 @@ public interface MessageSourceRepository extends JpaRepository<MessageSource, UU
 
     /** Source rows joined with their document for display (name, page, path). */
     @Query(value = """
-            SELECT ms.chunk_id, ms.score, d.file_name, d.path, c.page_number
+            SELECT ms.chunk_id, ms.score, c.document_id, d.file_name, d.path, c.page_number
             FROM message_sources ms
             JOIN document_chunks c ON c.id = ms.chunk_id
             JOIN documents d ON d.id = c.document_id
@@ -23,6 +23,7 @@ public interface MessageSourceRepository extends JpaRepository<MessageSource, UU
     interface SourceDetail {
         UUID getChunkId();
         Double getScore();
+        UUID getDocumentId();
         String getFileName();
         String getPath();
         Integer getPageNumber();

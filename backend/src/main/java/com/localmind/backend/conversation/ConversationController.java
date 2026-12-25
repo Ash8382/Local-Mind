@@ -44,6 +44,7 @@ public class ConversationController {
 
     public record SourceView(
             UUID chunkId,
+            UUID documentId,
             Double score,
             String fileName,
             String path,
@@ -78,6 +79,7 @@ public class ConversationController {
                         sources.findSourceDetails(m.getId()).stream()
                                 .map(s -> new SourceView(
                                         s.getChunkId(),
+                                        s.getDocumentId(),
                                         s.getScore(),
                                         s.getFileName(),
                                         s.getPath(),

@@ -35,6 +35,7 @@ export interface Conversation {
 
 export interface SourceView {
   chunkId: string;
+  documentId: string;
   score: number | null;
   fileName: string;
   path: string;

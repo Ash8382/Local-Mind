@@ -128,7 +128,9 @@ class ConversationControllerTest {
         MessageSourceRepository.SourceDetail detail =
                 mock(MessageSourceRepository.SourceDetail.class);
         UUID chunkId = UUID.randomUUID();
+        UUID documentId = UUID.randomUUID();
         when(detail.getChunkId()).thenReturn(chunkId);
+        when(detail.getDocumentId()).thenReturn(documentId);
         when(detail.getFileName()).thenReturn("auth.md");
         when(detail.getPath()).thenReturn("/docs/auth.md");
         when(detail.getPageNumber()).thenReturn(3);
@@ -140,6 +142,7 @@ class ConversationControllerTest {
         assertThat(views).hasSize(1);
         var src = views.get(0).sources().get(0);
         assertThat(src.chunkId()).isEqualTo(chunkId);
+        assertThat(src.documentId()).isEqualTo(documentId);
         assertThat(src.fileName()).isEqualTo("auth.md");
         assertThat(src.path()).isEqualTo("/docs/auth.md");
         assertThat(src.pageNumber()).isEqualTo(3);

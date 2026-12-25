@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAsk } from "@/features/ai-search/use-ask";
 import { SourceList } from "@/features/ai-search/source-list";
 import { AnswerMarkdown } from "@/features/ai-search/answer-markdown";
+import { agentClient } from "@/features/local-agent/agent-client";
 import { useAuthStore, useWorkspaceId } from "@/features/auth/auth-store";
 import {
   backendClient,
@@ -41,6 +42,7 @@ export default function SearchPage() {
 
     const turnSources: SourceView[] = state.sources.map((s) => ({
       chunkId: s.chunk_id,
+      documentId: s.document_id,
       score: s.score,
       fileName: s.file_name,
       path: s.path,
@@ -262,14 +264,19 @@ export default function SearchPage() {
             {m.sources.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {m.sources.map((s) => (
-                  <span
+                  <button
                     key={s.chunkId}
-                    title={s.path}
-                    className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                    title={`${s.path} — 클릭하면 원본이 열립니다`}
+                    onClick={() =>
+                      agentClient
+                        .openDocument(s.documentId)
+                        .catch(() => alert("파일을 열 수 없습니다."))
+                    }
+                    className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
                   >
                     {s.fileName}
                     {s.pageNumber != null && ` p.${s.pageNumber}`}
-                  </span>
+                  </button>
                 ))}
               </div>
             )}
