@@ -23,7 +23,16 @@
 
 ## 실행
 
-### 인프라
+### 원커맨드 실행 (권장)
+
+```bash
+scripts/dev.sh    # 에이전트+백엔드+프론트 동시 기동, 로그는 logs/
+scripts/stop.sh   # 전체 종료
+```
+
+### 개별 실행
+
+#### 인프라
 
 ```bash
 docker compose up -d postgres redis

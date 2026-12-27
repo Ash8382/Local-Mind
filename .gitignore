@@ -25,3 +25,4 @@ target/
 # IDE
 .idea/
 .vscode/
+logs/
