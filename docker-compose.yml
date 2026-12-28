@@ -41,6 +41,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-localmind}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-localmind}
       SPRING_DATA_REDIS_HOST: redis
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me-0123456789abcdef}
+      AGENT_URL: http://agent:8000
       AGENT_SHARED_SECRET: ${AGENT_SHARED_SECRET:-dev-secret}
     ports:
       - "8080:8080"
@@ -56,11 +58,23 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-localmind}:${POSTGRES_PASSWORD:-localmind}@postgres:5432/${POSTGRES_DB:-localmind}
       AGENT_SHARED_SECRET: ${AGENT_SHARED_SECRET:-dev-secret}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-base}
-      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    # Register folders inside /data via the API; the container cannot see
+    # arbitrary host paths.
+    volumes:
+      - ${LOCALMIND_DATA_DIR:-./data}:/data:ro
     ports:
       - "8000:8000"
+    profiles: ["full"]
+
+  frontend:
+    build: ./frontend
+    container_name: localmind-frontend
+    ports:
+      - "3000:3000"
     profiles: ["full"]
 
 volumes:

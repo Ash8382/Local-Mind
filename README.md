@@ -30,6 +30,14 @@ scripts/dev.sh    # 에이전트+백엔드+프론트 동시 기동, 로그는 lo
 scripts/stop.sh   # 전체 종료
 ```
 
+### 컨테이너 실행 (전체 스택)
+
+```bash
+docker compose --profile full up --build   # postgres+redis+backend+agent+frontend
+```
+
+`full` 프로파일을 붙이면 앱까지 한 번에 뜹니다. 컨테이너 에이전트는 호스트 파일에 접근할 수 없으므로, 색인할 문서를 `./data`(또는 `LOCALMIND_DATA_DIR`)에 두고 `/data` 경로로 폴더를 등록하세요.
+
 ### 개별 실행
 
 #### 인프라
