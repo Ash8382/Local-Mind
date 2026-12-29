@@ -6,6 +6,7 @@ import { agentClient } from "@/features/local-agent/agent-client";
 import { useAgentConnection } from "@/features/local-agent/use-agent-connection";
 import { useAuthStore, useWorkspaceId } from "@/features/auth/auth-store";
 import { backendClient } from "@/features/backend/backend-client";
+import { statusBadge } from "@/lib/status-colors";
 
 const STAGE_LABEL: Record<string, string> = {
   scan: "파일 탐색",
@@ -224,14 +225,10 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 function RunBadge({ status }: { status: string }) {
-  const color =
-    status === "completed"
-      ? "bg-green-500/15 text-green-600 dark:text-green-400"
-      : status === "failed"
-        ? "bg-red-500/15 text-red-600 dark:text-red-400"
-        : "bg-zinc-500/15 text-zinc-500";
   return (
-    <span className={`rounded-full px-2 py-0.5 font-medium ${color}`}>
+    <span
+      className={`rounded-full px-2 py-0.5 font-medium ${statusBadge(status)}`}
+    >
       {status}
     </span>
   );

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { agentClient } from "@/features/local-agent/agent-client";
+import { statusBadge, statusColors } from "@/lib/status-colors";
 import { useWorkspaceId } from "@/features/auth/auth-store";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -30,7 +31,7 @@ function ChunkList({ documentId }: { documentId: string }) {
   }
   if (chunks.isError) {
     return (
-      <p className="px-4 pb-3 text-xs text-red-500">
+      <p className={`px-4 pb-3 text-xs ${statusColors.error.text}`}>
         청크를 불러오지 못했습니다.
       </p>
     );
@@ -117,20 +118,16 @@ export default function DocumentsPage() {
                   {d.path}
                 </div>
                 {d.error_message && (
-                  <div className="text-xs text-red-500">{d.error_message}</div>
+                  <div className={`text-xs ${statusColors.error.text}`}>
+                    {d.error_message}
+                  </div>
                 )}
               </button>
               <span className="text-xs text-zinc-400">
                 {formatSize(d.size_bytes)}
               </span>
               <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
-                  d.status === "indexed"
-                    ? "bg-green-500/10 text-green-600 dark:text-green-400"
-                    : d.status === "failed"
-                      ? "bg-red-500/10 text-red-600 dark:text-red-400"
-                      : "bg-zinc-500/10 text-zinc-500"
-                }`}
+                className={`rounded-full px-2 py-0.5 text-xs ${statusBadge(d.status)}`}
               >
                 {STATUS_LABEL[d.status] ?? d.status}
               </span>
@@ -144,7 +141,7 @@ export default function DocumentsPage() {
               )}
               <button
                 onClick={() => remove(d)}
-                className="text-xs text-red-400 hover:underline"
+                className={`text-xs ${statusColors.error.text} hover:underline`}
               >
                 삭제
               </button>

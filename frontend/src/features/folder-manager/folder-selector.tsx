@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentClient } from "@/features/local-agent/agent-client";
+import { statusColors } from "@/lib/status-colors";
 import { useWorkspaceId } from "@/features/auth/auth-store";
 
 const SUGGESTED = ["~/Documents", "~/Desktop", "~/Downloads", "~/Projects"];
@@ -78,7 +79,7 @@ export function FolderSelector() {
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400">
+        <p className={`rounded-lg p-3 text-sm ${statusColors.error.box}`}>
           {error}
         </p>
       )}
@@ -100,7 +101,7 @@ export function FolderSelector() {
             </div>
             <button
               onClick={() => onRevoke(f.id, f.path)}
-              className="text-xs text-red-500 hover:underline"
+              className={`text-xs ${statusColors.error.text} hover:underline`}
             >
               연결 해제
             </button>

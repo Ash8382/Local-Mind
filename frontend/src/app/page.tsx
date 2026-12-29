@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useAgentConnection } from "@/features/local-agent/use-agent-connection";
+import { statusColors } from "@/lib/status-colors";
 
 const STATUS_LABEL = {
   connecting: "로컬 에이전트 연결 확인 중…",
@@ -38,10 +39,10 @@ export default function Home() {
         <span
           className={`inline-block h-2 w-2 rounded-full ${
             status === "connected"
-              ? "bg-green-500"
+              ? statusColors.success.dot
               : status === "connecting"
-                ? "bg-yellow-500"
-                : "bg-red-500"
+                ? statusColors.warning.dot
+                : statusColors.error.dot
           }`}
         />
         {STATUS_LABEL[status]}

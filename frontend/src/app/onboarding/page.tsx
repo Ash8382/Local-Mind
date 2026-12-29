@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAgentConnection } from "@/features/local-agent/use-agent-connection";
 import { FolderSelector } from "@/features/folder-manager/folder-selector";
 import { IndexingProgress } from "@/features/indexing/indexing-progress";
+import { statusColors } from "@/lib/status-colors";
 
 const STEPS = ["연결 준비", "폴더 선택", "파일 분석", "검색 준비 완료"] as const;
 
@@ -46,7 +47,7 @@ export default function OnboardingPage() {
           <div
             className={`rounded-lg border p-4 text-sm ${
               status === "connected"
-                ? "border-green-500/40 bg-green-500/5"
+                ? statusColors.success.box
                 : "border-zinc-200 dark:border-zinc-800"
             }`}
           >

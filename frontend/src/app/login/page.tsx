@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { backendClient } from "@/features/backend/backend-client";
+import { statusColors } from "@/lib/status-colors";
 import { useAuthStore } from "@/features/auth/auth-store";
 
 export default function LoginPage() {
@@ -74,7 +75,7 @@ export default function LoginPage() {
         />
 
         {error && (
-          <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-400">
+          <p className={`rounded-lg p-3 text-sm ${statusColors.error.box}`}>
             {error}
           </p>
         )}

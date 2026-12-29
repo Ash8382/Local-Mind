@@ -8,6 +8,7 @@ import { SourceList } from "@/features/ai-search/source-list";
 import { AnswerMarkdown } from "@/features/ai-search/answer-markdown";
 import { agentClient } from "@/features/local-agent/agent-client";
 import { useAgentConnection } from "@/features/local-agent/use-agent-connection";
+import { statusColors } from "@/lib/status-colors";
 import { useAuthStore, useWorkspaceId } from "@/features/auth/auth-store";
 import {
   backendClient,
@@ -180,7 +181,7 @@ export default function SearchPage() {
                     <button
                       onClick={() => removeConversation(c.id)}
                       title="삭제"
-                      className="hidden shrink-0 px-1 text-xs text-zinc-400 group-hover:block hover:text-red-500"
+                      className={`hidden shrink-0 px-1 text-xs text-zinc-400 group-hover:block ${statusColors.error.hoverText}`}
                     >
                       ✕
                     </button>
@@ -295,14 +296,16 @@ export default function SearchPage() {
         )}
 
         {conn === "disconnected" && (
-          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-600 dark:text-amber-400">
+          <p className={`rounded-lg border p-4 text-sm ${statusColors.warning.box}`}>
             로컬 에이전트에 연결되지 않았습니다. 에이전트를 실행한 뒤 다시
             시도하세요.
           </p>
         )}
 
         {state.error && (
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
+          <div
+            className={`flex items-center justify-between gap-3 rounded-lg p-4 text-sm ${statusColors.error.box}`}
+          >
             <span>{state.error}</span>
             <button
               onClick={() => {
@@ -315,7 +318,7 @@ export default function SearchPage() {
                   }))
                 );
               }}
-              className="shrink-0 rounded-full border border-red-500/40 px-3 py-1 text-xs hover:bg-red-500/10"
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs ${statusColors.error.button}`}
             >
               다시 시도
             </button>
