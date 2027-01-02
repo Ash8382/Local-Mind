@@ -1,0 +1,21 @@
+[
+  {
+    "name": "관련 문서가 있는 질문",
+    "question": "여기에 색인된 문서 내용과 관련된 질문을 넣으세요",
+    "expect": { "min_sources": 1, "rewritten": false }
+  },
+  {
+    "name": "문서와 무관한 질문 (rewrite 후 출처 없음)",
+    "question": "문서와 전혀 상관없는 질문을 넣으세요",
+    "expect": { "max_sources": 0, "rewritten": true }
+  },
+  {
+    "name": "후속 질문 (이력 활용)",
+    "question": "앞 질문에 이어지는 후속 질문",
+    "history": [
+      { "role": "user", "content": "앞선 질문" },
+      { "role": "assistant", "content": "앞선 답변" }
+    ],
+    "expect": { "min_sources": 1 }
+  }
+]

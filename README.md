@@ -101,3 +101,15 @@ cd frontend && pnpm install && pnpm dev  # :3000
 - 변경된 파일만 증분 색인 (sha256 해시 비교)
 - watchdog으로 연결 폴더를 상시 감시 — 파일 생성/수정/삭제를 디바운스 후 자동 반영
 - 폴더 연결 해제 시 인덱스 보존(revoke) 또는 벡터/문서 삭제(purge) 선택 가능
+
+## RAG 품질 평가
+
+실행 중인 에이전트에 고정 질문셋을 던져 출처 수·rewrite 발생·답변 키워드를 회귀 검증합니다:
+
+```bash
+cd agent
+cp eval/questions.example.json eval/questions.json   # 코퍼스에 맞게 편집
+.venv/bin/python -m app.eval --workspace <워크스페이스-uuid>
+```
+
+케이스별 `min_sources`/`max_sources`/`rewritten`/`answer_contains` 기대치를 지정하고, 하나라도 실패하면 종료 코드 1을 반환합니다.
