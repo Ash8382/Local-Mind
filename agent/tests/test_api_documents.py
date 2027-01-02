@@ -49,6 +49,62 @@ async def test_list_chunks_missing_doc_raises_404(monkeypatch):
     assert exc.value.status_code == 404
 
 
+async def test_reindex_runs_pipeline_and_returns_status(monkeypatch, tmp_path):
+    doc_id = uuid4()
+    folder_id = uuid4()
+    target = tmp_path / "note.md"
+    target.write_text("hi")
+    calls = []
+
+    async def fake_get(did):
+        return {
+            "id": doc_id,
+            "folder_id": folder_id,
+            "folder_status": "active",
+            "path": str(target),
+            "status": "indexed",
+            "error_message": None,
+        }
+
+    async def fake_index(fid, p):
+        calls.append((fid, p))
+
+    monkeypatch.setattr(documents.vectorstore, "get_document", fake_get)
+    monkeypatch.setattr(
+        documents.indexing_manager, "index_file", fake_index
+    )
+    result = await documents.reindex_document(doc_id)
+    assert calls == [(folder_id, target)]
+    assert result["status"] == "indexed"
+
+
+async def test_reindex_missing_file_raises_410(monkeypatch):
+    doc_id = uuid4()
+
+    async def fake_get(did):
+        return {
+            "id": doc_id,
+            "folder_id": uuid4(),
+            "folder_status": "active",
+            "path": "/nonexistent/x.md",
+        }
+
+    monkeypatch.setattr(documents.vectorstore, "get_document", fake_get)
+    with pytest.raises(HTTPException) as exc:
+        await documents.reindex_document(doc_id)
+    assert exc.value.status_code == 410
+
+
+async def test_reindex_revoked_folder_raises_404(monkeypatch):
+    async def fake_get(did):
+        return {"folder_status": "revoked", "path": "/tmp/a.md"}
+
+    monkeypatch.setattr(documents.vectorstore, "get_document", fake_get)
+    with pytest.raises(HTTPException) as exc:
+        await documents.reindex_document(uuid4())
+    assert exc.value.status_code == 404
+
+
 async def test_delete_document_missing_raises_404(monkeypatch):
     async def fake_delete(did):
         return False

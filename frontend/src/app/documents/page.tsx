@@ -67,6 +67,14 @@ export default function DocumentsPage() {
   });
   const open = (id: string) =>
     agentClient.openDocument(id).catch(() => alert("파일을 열 수 없습니다."));
+  const reindex = async (id: string) => {
+    try {
+      await agentClient.reindexDocument(id);
+    } catch {
+      alert("재색인에 실패했습니다.");
+    }
+    queryClient.invalidateQueries({ queryKey: ["documents"] });
+  };
   const remove = async (d: { id: string; file_name: string }) => {
     if (!confirm(`"${d.file_name}"을(를) 인덱스에서 삭제할까요?`)) return;
     await agentClient.deleteDocument(d.id);
@@ -137,6 +145,14 @@ export default function DocumentsPage() {
                   className="text-xs text-zinc-500 hover:underline"
                 >
                   열기
+                </button>
+              )}
+              {d.status === "failed" && (
+                <button
+                  onClick={() => reindex(d.id)}
+                  className="text-xs text-zinc-500 hover:underline"
+                >
+                  재시도
                 </button>
               )}
               <button

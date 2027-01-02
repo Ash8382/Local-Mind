@@ -147,6 +147,11 @@ export const agentClient = {
     ),
   listDocumentChunks: (documentId: string) =>
     request<DocumentChunk[]>(`/api/documents/${documentId}/chunks`),
+  reindexDocument: (documentId: string) =>
+    request<{ status: string; error_message: string | null }>(
+      `/api/documents/${documentId}/reindex`,
+      { method: "POST" }
+    ),
   openDocument: (documentId: string) =>
     request<void>(`/api/documents/${documentId}/open`, { method: "POST" }),
   deleteDocument: (documentId: string) =>
