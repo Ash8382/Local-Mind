@@ -37,7 +37,10 @@ class Reranker:
         scored = sorted(
             zip(candidates, scores), key=lambda cs: cs[1], reverse=True
         )
-        return [c for c, _ in scored[:top_k]]
+        min_score = get_settings().rag_rerank_min_score
+        # Without a score cutoff, top_k always passes and weakly related
+        # chunks would suppress the rewrite-and-refuse path entirely.
+        return [c for c, s in scored[:top_k] if s >= min_score]
 
 
 @lru_cache

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # RAG tuning
     rag_top_k: int = 8
     rag_fetch_k: int = 30           # candidates before rerank
-    rag_rerank_min_score: float = 0.25  # fallback threshold when reranker is off
+    rag_rerank_min_score: float = 0.25  # min relevance score (vector score when reranker is off, reranker probability when on)
     rag_use_reranker: bool = True
     # multilingual cross-encoder; empty string disables reranking
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
