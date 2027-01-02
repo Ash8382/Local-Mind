@@ -26,3 +26,8 @@ target/
 .idea/
 .vscode/
 logs/
+
+# Tauri / Next static export
+frontend/out/
+frontend/src-tauri/target/
+frontend/src-tauri/gen/

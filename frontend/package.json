@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tauri": "tauri"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
+    "@tauri-apps/api": "^2.13.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

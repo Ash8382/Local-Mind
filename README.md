@@ -113,3 +113,16 @@ cp eval/questions.example.json eval/questions.json   # 코퍼스에 맞게 편�
 ```
 
 케이스별 `min_sources`/`max_sources`/`rewritten`/`answer_contains` 기대치를 지정하고, 하나라도 실패하면 종료 코드 1을 반환합니다.
+
+## 데스크톱 앱 (Tauri)
+
+`frontend/src-tauri`에 Tauri 2 셸이 있습니다. Rust 툴체인이 필요합니다:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+cd frontend
+pnpm tauri dev     # 개발 모드 — 웹뷰가 localhost:3000을 띄움
+pnpm tauri build   # 프로덕션 — out/ 정적 번들을 앱에 포함
+```
+
+웹뷰 밖의 서비스(에이전트·백엔드·DB)는 별도 실행이 필요합니다(`scripts/dev.sh`). 앱에 함께 묶으려면 에이전트를 PyInstaller 사이드카로, 백엔드를 JRE 번들로 포함하는 후속 작업이 필요합니다.
